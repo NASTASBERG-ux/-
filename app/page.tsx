@@ -5,7 +5,7 @@ import { ProgressRing } from "@/components/progress-ring";
 export default function HomePage() {
   return (
     <PhoneShell activeTab="home">
-      <div className="relative flex flex-1 flex-col px-screen pt-22">
+      <div className="relative flex flex-1 flex-col px-screen pt-2">
         <header className="text-center">
           <h1 className="text-screen-title font-bold">Карта переезда</h1>
           <p className="mx-auto mt-2 max-w-[320px] text-subtitle leading-[1.35] text-muted">
@@ -14,11 +14,11 @@ export default function HomePage() {
           </p>
         </header>
 
-        <div className="mt-4 flex justify-center">
+        <div className="mt-2 flex justify-center">
           <ProgressRing value={45} />
         </div>
 
-        <div className="relative z-10 mt-7">
+        <div className="relative z-10 mt-5">
           <MovingPath />
         </div>
 
