@@ -1,40 +1,37 @@
-import { CourseCard } from "@/components/course-card";
-import { Button } from "@/components/ui/button";
-export default function Home() {
+import { MovingPath } from "@/components/moving-path";
+import { PhoneShell } from "@/components/phone-shell";
+import { ProgressRing } from "@/components/progress-ring";
+
+export default function HomePage() {
   return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <p className="text-caption font-semibold text-primary">
-        ТЕХНИЧЕСКАЯ ГРАМОТНОСТЬ · СТАРТОВЫЙ ПРОЕКТ
-      </p>
-      <h1 className="mt-5 text-display font-semibold">Мой цифровой продукт</h1>
-      <p className="mt-5 max-w-2xl text-body text-secondary">
-        Проект запущен. Здесь появится ваш продукт: начните с идеи, прочитайте
-        структуру и измените заголовок руками.
-      </p>
-      <section
-        className="mt-10 grid gap-5 sm:grid-cols-2"
-        aria-label="Примеры компонентов"
-      >
-        <CourseCard
-          title="Компонент с props"
-          caption="Найдите title, caption, available и compact в исходнике."
-        />
-        <CourseCard
-          title="Другой вариант"
-          caption="Вариант карточки без доступных мест."
-          available={false}
-          compact
-        />
-      </section>
-      <div className="mt-8">
-        <Button asChild>
-          <a href="/api/health">Проверить серверный маршрут</a>
-        </Button>
+    <PhoneShell activeTab="home">
+      <div className="relative flex flex-1 flex-col px-screen pt-22">
+        <header className="text-center">
+          <h1 className="text-screen-title font-bold">Карта переезда</h1>
+          <p className="mx-auto mt-2 max-w-[320px] text-subtitle leading-[1.35] text-muted">
+            Отслеживайте свою готовность
+            <br />к переезду в процентах
+          </p>
+        </header>
+
+        <div className="mt-4 flex justify-center">
+          <ProgressRing value={45} />
+        </div>
+
+        <div className="relative z-10 mt-7">
+          <MovingPath />
+        </div>
+
+        <div className="mascot-wrap">
+          <img
+            src="/mascot.svg"
+            alt="Птица-талисман с картой"
+            width={229}
+            height={292}
+            className="mascot"
+          />
+        </div>
       </div>
-      <p className="mt-8 text-caption text-secondary">
-        Для первого запуска база и ключ модели не нужны. PRODUCT.md, CLAUDE.md и
-        DECISIONS.md заполняются на занятиях.
-      </p>
-    </main>
+    </PhoneShell>
   );
 }

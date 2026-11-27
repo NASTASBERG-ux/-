@@ -1,27 +1,279 @@
 @import "tailwindcss";
+
 @theme {
- --color-primary: #a5422b;
- --color-primary-hover: #86351f;
- --color-on-primary: #ffffff;
- --color-surface: #ffffff;
- --color-canvas: #f7f5f2;
- --color-muted: #eee9e2;
- --color-line: #d8d1c8;
- --color-ink: #25231f;
- --color-secondary: #625b52;
- --color-danger: #a52121;
- --color-success: #276445;
- --radius-control: 0.65rem;
- --radius-card: 1.1rem;
- --text-display: clamp(2rem, 5vw, 3.6rem);
- --text-title: 1.5rem;
- --text-body: 1rem;
- --text-caption: 0.875rem;
- --shadow-card: 0 5px 25px rgb(37 35 31 / 0.05);
+  --color-bg: #eef0ff;
+  --color-surface: #ffffff;
+  --color-primary: #0119ff;
+  --color-text: #15151c;
+  --color-muted: #78809f;
+  --color-muted-2: #8a8a94;
+  --color-track: #b9c3fd;
+  --color-badge-ok-bg: #eef0ff;
+  --color-badge-ai-bg: #f2ffc0;
+  --color-badge-ai-text: #afd223;
+  --color-mascot: #ceec58;
+  --color-beak: #f1d549;
+  --color-pin: #fd5f09;
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+
+  --text-screen-title: 20px;
+  --text-subtitle: 15px;
+  --text-ring: 26px;
+  --text-section: 20px;
+  --text-price: 18px;
+  --text-card: 13px;
+  --text-step: 11px;
+  --text-badge: 12px;
+  --text-nav: 9px;
+
+  --radius-card: 12px;
+  --radius-photo: 10px;
+
+  --spacing-screen: 14px;
+  --spacing-nav: 91px;
+  --spacing-photo: 93px;
+  --spacing-card: 8px;
 }
-body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: Arial, sans-serif; }
-* { box-sizing: border-box; }
-button, input, select, textarea { font: inherit; }
-input, select, textarea { width:100%; border:1px solid var(--color-line); border-radius:var(--radius-control); padding:0.7rem; background:var(--color-surface); }
-a, button { touch-action: manipulation; }
-label { display:block; }
+
+html {
+  background: var(--color-bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+}
+
+.app-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 402px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  background: var(--color-bg);
+}
+
+@media (min-width: 430px) {
+  .app-frame {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent),
+      0 24px 70px color-mix(in srgb, var(--color-text) 12%, transparent);
+  }
+}
+
+/* Нижнее меню */
+
+.bottom-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  height: calc(var(--spacing-nav) + env(safe-area-inset-bottom));
+  padding: 10px 14px env(safe-area-inset-bottom);
+  background: var(--color-surface);
+}
+
+.nav-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-top: 16px;
+  color: var(--color-text);
+  font-size: var(--text-nav);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.nav-item--active {
+  color: var(--color-primary);
+}
+
+.nav-icon-wrap {
+  position: relative;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+
+.nav-icon {
+  position: relative;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+
+.nav-home-halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 66px;
+  height: 66px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  box-shadow: 0 6px 16px
+    color-mix(in srgb, var(--color-primary) 28%, transparent);
+  transform: translate(-50%, -50%) translateY(-18px);
+}
+
+.nav-item--active .nav-icon {
+  color: var(--color-surface);
+  transform: translateY(-18px);
+}
+
+.nav-label {
+  position: relative;
+}
+
+/* Кольцо прогресса */
+
+.progress-ring {
+  position: relative;
+  display: grid;
+  width: 148px;
+  height: 148px;
+  place-items: center;
+}
+
+.progress-ring__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.progress-ring__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Птица-талисман */
+
+.mascot-wrap {
+  position: absolute;
+  bottom: -68px;
+  left: calc(50% + 11px);
+  z-index: 0;
+  width: 229px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.mascot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Путь переезда */
+
+.moving-path {
+  --step-size: 56.5px;
+  --step-label: 13px;
+  --row-gap: 41.5px;
+  padding-inline: 20px;
+}
+
+.moving-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, var(--step-size));
+  justify-content: space-between;
+}
+
+.moving-row::before {
+  position: absolute;
+  top: calc(var(--step-size) / 2 - 2px);
+  right: calc(var(--step-size) / 2);
+  left: calc(var(--step-size) / 2);
+  height: 4px;
+  border-radius: 999px;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--color-track) 0 7px,
+    transparent 7px 16px
+  );
+  content: "";
+}
+
+.moving-row + .moving-row {
+  margin-top: var(--row-gap);
+}
+
+.moving-row--single::before {
+  display: none;
+}
+
+.moving-connector {
+  position: absolute;
+  top: calc(-1 * (var(--step-label) + var(--row-gap)));
+  width: 4px;
+  height: calc(var(--step-label) + var(--row-gap));
+  border-radius: 999px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--color-track) 0 7px,
+    transparent 7px 16px
+  );
+}
+
+.moving-connector--left {
+  left: calc(var(--step-size) / 2 - 2px);
+}
+
+.moving-connector--right {
+  left: calc(100% - var(--step-size) / 2 - 2px);
+}
+
+/* Бейджи */
+
+.badge {
+  display: inline-flex;
+  height: 18px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--text-badge);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.badge--verified {
+  background: var(--color-badge-ok-bg);
+  color: var(--color-primary);
+}
+
+.badge--ai {
+  background: var(--color-badge-ai-bg);
+  color: var(--color-badge-ai-text);
+}
