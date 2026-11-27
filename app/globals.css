@@ -180,7 +180,7 @@ button {
 
 .mascot-wrap {
   position: absolute;
-  bottom: -68px;
+  bottom: -100px;
   left: calc(50% + 11px);
   z-index: 0;
   width: 229px;
