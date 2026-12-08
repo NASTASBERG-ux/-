@@ -26,17 +26,17 @@
   --text-section: 20px;
   --text-price: 18px;
   --text-card: 13px;
-  --text-step: 11px;
+  --text-step-number: 19px;
   --text-badge: 12px;
   --text-nav: 9px;
 
   --radius-card: 12px;
-  --radius-photo: 10px;
+  --radius-pill: 999px;
 
   --spacing-screen: 14px;
   --spacing-nav: 91px;
   --spacing-photo: 93px;
-  --spacing-card: 8px;
+  --spacing-icon: 26px;
 }
 
 html {

@@ -75,7 +75,7 @@ export function LoginForm({ role }: LoginFormProps) {
 
       <div className="relative z-10 flex flex-1 flex-col px-screen pb-10 pt-14">
         <div className="flex justify-center">
-          <div className="rounded-full bg-surface/20 px-4 py-2 text-card font-semibold text-surface backdrop-blur-sm">
+          <div className="rounded-pill bg-surface/20 px-4 py-2 text-card font-semibold text-surface backdrop-blur-sm">
             {roleLabel}
           </div>
         </div>
