@@ -66,7 +66,7 @@ export function ProfileIcon(props: IconProps) {
 export function CheckIcon(props: IconProps) {
   return (
     <svg {...baseProps} strokeWidth={3} {...props}>
-      <path d="m5 12.5 5 5 9.5-11" />
+      <path d="m6.75 14.5 5 5 9.5-11" />
     </svg>
   );
 }

@@ -36,21 +36,21 @@ function Step({
     <>
       <span
         className={cn(
-          "relative z-10 flex h-[var(--step-size)] w-[var(--step-size)] items-center justify-center rounded-full border-2",
+          "moving-step-circle relative z-10 flex items-center justify-center rounded-pill border-2",
           circleStyles[step.status],
         )}
       >
         {step.status === "done" ? (
-          <CheckIcon className="h-[26px] w-[26px]" />
+          <CheckIcon className="h-icon w-icon" />
         ) : (
-          <span className="text-[19px] font-semibold leading-none">
+          <span className="text-step-number font-semibold leading-none">
             {step.number}
           </span>
         )}
       </span>
       <span
         className={cn(
-          "mt-[2px] text-[length:var(--text-step)] font-semibold leading-none",
+          "moving-step-label mt-0.5 font-semibold leading-none",
           labelStyles[step.status],
         )}
       >
@@ -60,7 +60,7 @@ function Step({
   );
 
   const stepClassName = cn(
-    "flex flex-col items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
+    "flex flex-col items-center rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
     className,
   );
   const ariaLabel = `Шаг ${step.number}, ${step.label}, ${statusLabels[step.status]}`;

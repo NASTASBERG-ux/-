@@ -34,7 +34,7 @@ export function ProgressRing({ value }: { value: number }) {
       </svg>
       <div className="progress-ring__text" aria-hidden>
         <span className="text-ring font-bold leading-none">{value}%</span>
-        <span className="mt-2 text-card font-semibold tracking-[0.08em] text-muted">
+        <span className="mt-2 text-card font-semibold tracking-label text-muted">
           готовность
         </span>
       </div>
