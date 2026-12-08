@@ -1,45 +1,9 @@
-# CLAUDE.md — правила для агента
+<!-- BEGIN:nextjs-agent-rules -->
 
-## Продукт
+## This is NOT the Next.js you know
 
-«Карта переезда» — мобильное веб-приложение для безопасной аренды квартиры. Арендодатель добавляет квартиры и документы, арендатор проверяет их, ИИ подсказывает, на что обратить внимание. Описание продукта — в PRODUCT.md, стиль — в DESIGN.md, решения — в DECISIONS.md.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-## Стек и версии
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
-Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, Button в стиле shadcn/ui на Radix Slot. Точные версии — в package.json и package-lock.json.
-
-## Команды
-
-- `npm install` — установить зависимости.
-- `npm run dev` — запустить проект на http://localhost:3000.
-- `npm run typecheck` — проверить типы.
-- `npm test` — запустить юнит-тесты.
-- `npm run test:e2e` — запустить сквозные тесты.
-- `npm run build` — собрать проект.
-
-## Как работать: цикл фичи
-
-1. Человек пишет спецификацию: что делаем, для кого, сценарий, критерии приёмки, чего не делать.
-2. Агент перечисляет файлы, которые изменит, и команды, которые запустит. Ничего не меняет и не запускает, пока человек не подтвердит план.
-3. Агент выполняет план.
-4. Человек читает diff и смотрит результат в браузере.
-5. Коммит делает человек.
-
-Спецификацию и план сохранять в docs/specs/<название фичи>.md. Решение записывать в DECISIONS.md. Оба файла попадают в тот же коммит, что и фича.
-
-## Коммиты
-
-Формат: `feat: …`, `fix: …`, `refactor: …`, `docs: …`, `style: …`. В теле коммита строка «Зачем: …». Одна фича — один коммит. Неудачную фичу откатывать командой `git revert`, а не возвращать код вручную.
-
-## Запреты
-
-Нарушение каждого видно в diff или в истории коммитов.
-
-1. Не добавлять пакеты без одобрения человека: новых строк в `dependencies` и `devDependencies` файла package.json быть не должно.
-2. Не менять схему базы без файла миграции в supabase/migrations. Миграции не применять без одобрения.
-3. Не читать, не выводить и не менять .env*. Разрешён только .env.example с пустыми значениями.
-4. Не создавать коммиты самостоятельно: в истории все коммиты делает человек.
-5. Не вводить значения мимо токенов из app/globals.css: никаких #hex-цветов и значений в квадратных скобках вроде text-[15px].
-6. Не показывать в интерфейсе арендатора телефон, email и паспортные данные арендодателя: только имя, тип документа и его статус.
-7. Не удалять данные и не менять политики доступа без одобрения человека.
-8. Не менять файлы, которых нет в утверждённом плане.
+<!-- END:nextjs-agent-rules -->
