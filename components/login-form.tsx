@@ -29,8 +29,7 @@ export function LoginForm({ role }: LoginFormProps) {
     const nextErrors: FormErrors = {};
 
     if (email.trim() === "") {
-      nextErrors.email = "Введите email";
-    } else if (!email.includes("@")) {
+    } else if (!email.includes("@@")) {
       nextErrors.email = "Введите корректный email";
     }
 
