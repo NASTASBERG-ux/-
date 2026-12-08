@@ -42,6 +42,7 @@
   --spacing-card: 8px;
   --spacing-icon: 48px;
   --tracking-label: 0.08em;
+  --spacing-frame-min: 874px;
 }
 
 html {
@@ -51,7 +52,10 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--color-bg);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--color-track) 30%, var(--color-bg));
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -81,11 +85,17 @@ body {
   min-height: 100dvh;
   margin-inline: auto;
   background: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-muted) 35%, transparent);
 }
 
-@media (min-width: 430px) {
+@media (min-width: 768px) {
+  body {
+    align-items: center;
+    padding: 16px;
+  }
+
   .app-frame {
-    border: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+    min-height: var(--spacing-frame-min);
   }
 }
 
