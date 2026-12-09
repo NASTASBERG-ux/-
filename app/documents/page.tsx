@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { DocumentChecklist } from "@/components/document-checklist";
 import { PhoneShell } from "@/components/phone-shell";
+import { createClient } from "@/lib/supabase/server";
 
 type PageState = "success" | "loading" | "empty" | "error";
 
@@ -45,6 +47,15 @@ function LoadingBlock({ className }: { className: string }) {
 }
 
 export default async function DocumentsPage({ searchParams }: DocumentsPageProps) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
   const params = await searchParams;
   const state = resolveState(params.state);
 

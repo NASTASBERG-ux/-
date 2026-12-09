@@ -1,32 +1,62 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { homePathForRole, isRole, type Role } from "@/lib/auth";
 
 type Mode = "login" | "register";
-type Role = "tenant" | "landlord";
-type LoginState = "default" | "error" | "success";
 
 interface LoginFormProps {
   role: Role;
-  state?: LoginState;
+  state?: "default" | "error" | "success";
 }
 
 interface FormErrors {
   email?: string;
   password?: string;
   name?: string;
+  form?: string;
 }
 
-export function LoginForm({ role, state = "default" }: LoginFormProps) {
+function mapAuthError(message: string, mode: Mode): string {
+  const normalized = message.toLowerCase();
+
+  if (normalized.includes("invalid login credentials")) {
+    return "Неверный email или пароль.";
+  }
+  if (normalized.includes("user already registered") || normalized.includes("already been registered")) {
+    return "Этот email уже зарегистрирован. Попробуйте войти.";
+  }
+  if (normalized.includes("password should be at least")) {
+    return "Пароль слишком короткий. Используйте не меньше 6 символов.";
+  }
+  if (normalized.includes("unable to validate email address") || normalized.includes("invalid email")) {
+    return "Введите корректный email.";
+  }
+  if (normalized.includes("email rate limit exceeded") || normalized.includes("too many requests")) {
+    return "Слишком много попыток. Подождите немного и попробуйте снова.";
+  }
+  if (normalized.includes("network") || normalized.includes("fetch")) {
+    return "Не удалось подключиться. Проверьте интернет и попробуйте снова.";
+  }
+
+  return mode === "register"
+    ? "Не удалось зарегистрироваться. Попробуйте ещё раз."
+    : "Не удалось войти. Попробуйте ещё раз.";
+}
+
+export function LoginForm({ role }: LoginFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
+  const [selectedRole, setSelectedRole] = useState<Role>(role);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function validate(): FormErrors {
     const nextErrors: FormErrors = {};
@@ -41,6 +71,8 @@ export function LoginForm({ role, state = "default" }: LoginFormProps) {
 
     if (password.trim() === "") {
       nextErrors.password = "Введите пароль";
+    } else if (mode === "register" && password.length < 6) {
+      nextErrors.password = "Пароль должен быть не короче 6 символов";
     }
 
     if (mode === "register" && name.trim() === "") {
@@ -50,164 +82,282 @@ export function LoginForm({ role, state = "default" }: LoginFormProps) {
     return nextErrors;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function redirectByRole(userId: string) {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const resolvedRole = isRole(data?.role) ? data.role : selectedRole;
+    const target = homePathForRole(resolvedRole);
+    router.push(target);
+    router.refresh();
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setNotice(null);
+
     const nextErrors = validate();
     setErrors(nextErrors);
 
-    if (Object.keys(nextErrors).length === 0) {
-      router.push("/");
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
+    setLoading(true);
+    const supabase = createClient();
+    const trimmedEmail = email.trim();
+
+    try {
+      if (mode === "register") {
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            data: {
+              full_name: name.trim(),
+              role: selectedRole,
+            },
+          },
+        });
+
+        if (error) {
+          setErrors({ form: mapAuthError(error.message, mode) });
+          return;
+        }
+
+        if (data.session && data.user) {
+          await redirectByRole(data.user.id);
+          return;
+        }
+
+        // Email confirmation may be enabled in Supabase project settings.
+        setNotice("Аккаунт создан. Если включено подтверждение почты, подтвердите email и затем войдите.");
+        setMode("login");
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
+
+      if (error) {
+        setErrors({ form: mapAuthError(error.message, mode) });
+        return;
+      }
+
+      if (data.user) {
+        await redirectByRole(data.user.id);
+        return;
+      }
+
+      setErrors({ form: "Не удалось войти. Попробуйте ещё раз." });
+    } catch {
+      setErrors({ form: "Не удалось подключиться. Проверьте интернет и попробуйте снова." });
+    } finally {
+      setLoading(false);
     }
   }
 
-  function switchMode() {
-    setMode((current) => (current === "login" ? "register" : "login"));
+  function switchMode(nextMode: Mode) {
+    setMode(nextMode);
     setErrors({});
+    setNotice(null);
   }
 
-  const isRegister = mode === "register";
-  const roleLabel = role === "landlord" ? "Сдаю квартиру" : "Ищу квартиру";
-
   return (
-    <div className="app-frame overflow-hidden">
-      <Image
-        src="/login-bg.png"
-        alt=""
-        fill
-        priority
-        className="object-cover"
-        sizes="402px"
-      />
-
-      <div className="relative z-10 flex flex-1 flex-col px-screen pb-10 pt-14">
-        <div className="flex justify-center">
-          <div className="rounded-pill bg-surface/20 px-4 py-2 text-card font-semibold text-surface backdrop-blur-sm">
-            {roleLabel}
+    <div className="app-frame">
+      <div className="login-screen">
+        <div className="login-top">
+          <div className="login-logo">
+            <Image
+              src="/bird-login.png"
+              alt="Персонаж Карты переезда"
+              width={140}
+              height={140}
+              className="login-logo-image"
+              priority
+            />
+            <div className="login-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="login-badge-icon">
+                <path
+                  d="M12 2.8 19 5.8v5.3c0 4.3-2.8 7.6-7 9.1-4.2-1.5-7-4.8-7-9.1V5.8l7-3Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="m9 12 2 2 4.2-4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
           </div>
+
+          <p className="login-tagline">
+            Безопасный переезд — шаг за шагом в одном приложении
+          </p>
         </div>
 
-        <div className="mt-6 flex justify-center">
-          <Image
-            src="/login-bird.svg"
-            alt="Птица с ключом"
-            width={210}
-            height={260}
-            priority
-            className="h-auto w-52"
-          />
-        </div>
+        <div className="login-card">
+          <div className="login-tabs" role="tablist" aria-label="Режим входа">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "login"}
+              className={mode === "login" ? "login-tab is-active" : "login-tab"}
+              onClick={() => switchMode("login")}
+            >
+              Вход
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "register"}
+              className={mode === "register" ? "login-tab is-active" : "login-tab"}
+              onClick={() => switchMode("register")}
+            >
+              Регистрация
+            </button>
+          </div>
 
-        <p className="mx-auto mt-4 max-w-72 text-center text-subtitle font-semibold leading-snug text-surface">
-          Безопасный переезд — шаг за шагом в одном приложении
-        </p>
+          <form className="login-form" onSubmit={handleSubmit} noValidate>
+            <fieldset className="login-fieldset">
+              <legend className="login-label">Я...</legend>
+              <div className="login-role-options">
+                <label className={selectedRole === "tenant" ? "login-role-option is-active" : "login-role-option"}>
+                  <input
+                    type="radio"
+                    name="role"
+                    value="tenant"
+                    checked={selectedRole === "tenant"}
+                    onChange={() => setSelectedRole("tenant")}
+                    className="login-role-input"
+                  />
+                  <span>Ищу квартиру</span>
+                </label>
+                <label className={selectedRole === "landlord" ? "login-role-option is-active" : "login-role-option"}>
+                  <input
+                    type="radio"
+                    name="role"
+                    value="landlord"
+                    checked={selectedRole === "landlord"}
+                    onChange={() => setSelectedRole("landlord")}
+                    className="login-role-input"
+                  />
+                  <span>Сдаю квартиру</span>
+                </label>
+              </div>
+            </fieldset>
 
-        <div className="mt-8 rounded-card bg-surface/15 p-5 backdrop-blur-md">
-          <h1 className="text-center text-screen-title font-bold text-surface">
-            {isRegister ? "Регистрация" : "Вход"}
-          </h1>
-
-          {state === "error" ? (
-            <div className="mt-4 rounded-card border border-accent/60 bg-surface/20 px-4 py-3" role="alert">
-              <p className="text-card font-semibold text-accent">
-                Не удалось войти. Проверьте данные и попробуйте ещё раз.
-              </p>
-            </div>
-          ) : null}
-
-          {state === "success" ? (
-            <div className="mt-5 rounded-card bg-surface/20 px-4 py-5 text-center" role="status">
-              <p className="text-subtitle font-bold text-surface">Вход выполнен</p>
-              <p className="mt-2 text-card text-surface/90">
-                Это демонстрационное состояние успешной отправки.
-              </p>
-              <Link
-                href="/"
-                className="mt-5 flex w-full items-center justify-center rounded-card bg-accent px-4 py-3 text-subtitle font-bold text-text"
-              >
-                Перейти на главную
-              </Link>
-            </div>
-          ) : (
-            <>
-              <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-                {isRegister ? (
-                  <div>
-                    <label htmlFor="name" className="mb-2 block text-card font-semibold text-surface">
-                      Имя
-                    </label>
-                    <input
-                      id="name"
-                      name="name"
-                      type="text"
-                      autoComplete="name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      className="w-full rounded-card border border-surface/40 bg-surface px-4 py-3 text-subtitle text-text outline-none placeholder:text-muted-2 focus:border-primary"
-                      placeholder="Ваше имя"
-                    />
-                    {errors.name ? (
-                      <p className="mt-2 text-card font-semibold text-accent">{errors.name}</p>
-                    ) : null}
-                  </div>
+            {mode === "register" ? (
+              <div className="login-field">
+                <label className="login-label" htmlFor="login-name">Имя</label>
+                <input
+                  id="login-name"
+                  type="text"
+                  className={errors.name ? "login-input login-input-error" : "login-input"}
+                  placeholder="Ваше имя"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
+                  aria-invalid={errors.name ? true : undefined}
+                  aria-describedby={errors.name ? "login-name-error" : undefined}
+                  autoComplete="name"
+                />
+                {errors.name ? (
+                  <p id="login-name-error" className="login-field-error" role="alert">
+                    {errors.name}
+                  </p>
                 ) : null}
+              </div>
+            ) : null}
 
-                <div>
-                  <label htmlFor="email" className="mb-2 block text-card font-semibold text-surface">
-                    Email
-                  </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    className="w-full rounded-card border border-surface/40 bg-surface px-4 py-3 text-subtitle text-text outline-none placeholder:text-muted-2 focus:border-primary"
-                    placeholder="example@mail.ru"
-                  />
-                  {errors.email ? (
-                    <p className="mt-2 text-card font-semibold text-accent">{errors.email}</p>
-                  ) : null}
-                </div>
+            <div className="login-field">
+              <label className="login-label" htmlFor="login-email">Email</label>
+              <input
+                id="login-email"
+                type="email"
+                className={errors.email ? "login-input login-input-error" : "login-input"}
+                placeholder="name@example.com"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                }}
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? "login-email-error" : undefined}
+                autoComplete="email"
+              />
+              {errors.email ? (
+                <p id="login-email-error" className="login-field-error" role="alert">
+                  {errors.email}
+                </p>
+              ) : null}
+            </div>
 
-                <div>
-                  <label htmlFor="password" className="mb-2 block text-card font-semibold text-surface">
-                    Пароль
-                  </label>
-                  <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete={isRegister ? "new-password" : "current-password"}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className="w-full rounded-card border border-surface/40 bg-surface px-4 py-3 text-subtitle text-text outline-none placeholder:text-muted-2 focus:border-primary"
-                    placeholder="Введите пароль"
-                  />
-                  {errors.password ? (
-                    <p className="mt-2 text-card font-semibold text-accent">{errors.password}</p>
-                  ) : null}
-                </div>
+            <div className="login-field">
+              <label className="login-label" htmlFor="login-password">Пароль</label>
+              <input
+                id="login-password"
+                type="password"
+                className={errors.password ? "login-input login-input-error" : "login-input"}
+                placeholder="Введите пароль"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? "login-password-error" : undefined}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+              />
+              {errors.password ? (
+                <p id="login-password-error" className="login-field-error" role="alert">
+                  {errors.password}
+                </p>
+              ) : null}
+            </div>
 
-                <button
-                  type="submit"
-                  className="mt-2 w-full rounded-card bg-accent px-4 py-3 text-subtitle font-bold text-text"
-                >
-                  {isRegister ? "Зарегистрироваться" : "Войти"}
-                </button>
-              </form>
+            {errors.form ? (
+              <p className="login-field-error" role="alert">
+                {errors.form}
+              </p>
+            ) : null}
 
-              <button
-                type="button"
-                onClick={switchMode}
-                className="mt-5 w-full text-center text-card font-semibold text-surface underline underline-offset-4"
-              >
-                {isRegister ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться"}
-              </button>
-            </>
-          )}
+            {notice ? (
+              <p className="login-notice" role="status">
+                {notice}
+              </p>
+            ) : null}
+
+            <button type="submit" className="login-submit" disabled={loading}>
+              {loading
+                ? "Подождите..."
+                : mode === "login"
+                  ? "Войти"
+                  : "Зарегистрироваться"}
+            </button>
+          </form>
         </div>
+
+        <p className="login-legal">
+          Продолжая, вы соглашаетесь с{" "}
+          <span className="login-legal-link">условиями использования</span>
+          <br />и{" "}
+          <span className="login-legal-link">политикой конфиденциальности</span>
+        </p>
       </div>
     </div>
   );

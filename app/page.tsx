@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { LogoutButton } from "@/components/logout-button";
 import { MovingPath } from "@/components/moving-path";
 import { PhoneShell } from "@/components/phone-shell";
 import { ProgressRing } from "@/components/progress-ring";
+import { createClient } from "@/lib/supabase/server";
+import { homePathForRole, isRole } from "@/lib/auth";
 
 type PageState = "success" | "loading" | "empty" | "error";
 
@@ -46,15 +50,37 @@ function LoadingBlock({ className }: { className: string }) {
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  const role = isRole(profile?.role) ? profile.role : "tenant";
+  if (role === "landlord") {
+    redirect(homePathForRole(role));
+  }
+
   const params = await searchParams;
   const state = resolveState(params.state);
 
   return (
     <PhoneShell activeTab="home">
-      <div className="relative flex flex-1 flex-col px-screen pt-22">
-        <header className="text-center">
+      <div className="relative flex flex-1 flex-col px-screen pt-4">
+        <div className="flex justify-end">
+          <LogoutButton />
+        </div>
+        <header className="pt-4 text-center">
           <h1 className="text-screen-title font-bold">Карта переезда</h1>
-          <p className="mx-auto -mt-1 max-w-80 text-hero-subtitle leading-tight text-muted">
+          <p className="mx-auto mt-2 max-w-80 text-subtitle leading-snug text-muted">
             Отслеживайте свою готовность
             <br />к переезду в процентах
           </p>
@@ -94,11 +120,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
         {state === "success" ? (
           <>
-            <div className="mt-7 flex justify-center">
+            <div className="mt-2 flex justify-center">
               <ProgressRing value={45} />
             </div>
 
-            <div className="relative z-10 mt-7">
+            <div className="relative z-10 mt-5">
               <MovingPath />
             </div>
 

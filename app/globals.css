@@ -15,6 +15,7 @@
   --color-accent: #ceec58;
   --color-beak: #f1d549;
   --color-pin: #fd5f09;
+  --color-danger: #b83d3d;
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
@@ -299,4 +300,227 @@ body {
 .badge--ai {
   background: var(--color-badge-ai-bg);
   color: var(--color-badge-ai-text);
+}
+
+/* Login */
+
+.login-screen {
+  display: flex;
+  min-height: 100dvh;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 40px var(--spacing-screen) 24px;
+  background: var(--color-bg);
+}
+
+.login-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 20px;
+}
+
+.login-logo {
+  position: relative;
+  display: inline-flex;
+}
+
+.login-logo-image {
+  display: block;
+  width: 140px;
+  height: 140px;
+}
+
+.login-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.login-badge-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.login-tagline {
+  margin: 0;
+  max-width: 280px;
+  text-align: center;
+  font-size: var(--text-subtitle);
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.login-card {
+  margin-top: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  padding: 20px;
+}
+
+.login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.login-tab {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  padding: 10px 12px;
+  font-size: var(--text-card);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.login-tab.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-label {
+  font-size: var(--text-card);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.login-role-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.login-role-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 10px 8px;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.login-role-option.is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-bg);
+}
+
+.login-role-option:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.login-role-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.login-input {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  padding: 12px 14px;
+  font-size: var(--text-card);
+  color: var(--color-text);
+}
+
+.login-input::placeholder {
+  color: var(--color-muted);
+}
+
+.login-input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+.login-input-error {
+  border-color: #d64545;
+}
+
+.login-field-error {
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: 1.35;
+  color: #b83d3d;
+}
+
+.login-notice {
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: 1.35;
+  color: var(--color-primary);
+}
+
+.login-submit {
+  margin-top: 4px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  padding: 14px 16px;
+  font-size: var(--text-card);
+  font-weight: 700;
+  color: var(--color-surface);
+}
+
+.login-submit:disabled {
+  opacity: 0.7;
+}
+
+.login-legal {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: var(--text-label);
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.login-legal-link {
+  color: var(--color-primary);
+  font-weight: 600;
 }
