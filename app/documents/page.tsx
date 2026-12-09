@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { DocumentChecklist } from "@/components/document-checklist";
 import { PhoneShell } from "@/components/phone-shell";
 import { createClient } from "@/lib/supabase/server";
+import type { FlatRecord } from "@/lib/flat-records";
 
 type PageState = "success" | "loading" | "empty" | "error";
 
@@ -15,6 +16,13 @@ function resolveState(value: string | string[] | undefined): PageState {
     return value;
   }
   return "success";
+}
+
+function getSingleParam(value: string | string[] | undefined): string | undefined {
+  if (typeof value === "string" && value.trim() !== "") {
+    return value;
+  }
+  return undefined;
 }
 
 function StateCard({
@@ -58,6 +66,56 @@ export default async function DocumentsPage({ searchParams }: DocumentsPageProps
 
   const params = await searchParams;
   const state = resolveState(params.state);
+  const flatId = getSingleParam(params.flat);
+
+  let flat: FlatRecord | null = null;
+  let acknowledged = false;
+  let loadFailed = false;
+
+  if (state === "success") {
+    if (flatId) {
+      const { data, error } = await supabase
+        .from("flats")
+        .select("id,owner_id,title,address,price_rub,description,created_at")
+        .eq("id", flatId)
+        .maybeSingle();
+
+      if (error) {
+        loadFailed = true;
+      } else {
+        flat = (data as FlatRecord | null) ?? null;
+      }
+    } else {
+      const { data, error } = await supabase
+        .from("flats")
+        .select("id,owner_id,title,address,price_rub,description,created_at")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        loadFailed = true;
+      } else {
+        flat = (data as FlatRecord | null) ?? null;
+      }
+    }
+
+    if (flat && !loadFailed) {
+      const { data: ack } = await supabase
+        .from("flat_acks")
+        .select("flat_id")
+        .eq("user_id", user.id)
+        .eq("flat_id", flat.id)
+        .maybeSingle();
+
+      acknowledged = Boolean(ack);
+    }
+  }
+
+  const isLoading = state === "loading";
+  const isError = !isLoading && (state === "error" || loadFailed);
+  const isEmpty = !isLoading && !isError && (state === "empty" || (state === "success" && !flat));
+  const showContent = !isLoading && !isError && !isEmpty && flat !== null;
 
   return (
     <PhoneShell activeTab="home">
@@ -65,7 +123,7 @@ export default async function DocumentsPage({ searchParams }: DocumentsPageProps
         <h1 className="text-screen-title font-bold">Документы</h1>
       </header>
 
-      {state === "loading" ? (
+      {isLoading ? (
         <div className="flex-1 px-screen pb-8 pt-5" aria-label="Загрузка документов" role="status">
           <LoadingBlock className="h-28 w-full" />
           <LoadingBlock className="mt-5 h-28 w-full" />
@@ -75,18 +133,18 @@ export default async function DocumentsPage({ searchParams }: DocumentsPageProps
         </div>
       ) : null}
 
-      {state === "empty" ? (
+      {isEmpty ? (
         <div className="flex-1 pb-8">
           <StateCard
-            title="Документов пока нет"
-            text="Когда появятся документы по квартире, они будут здесь."
+            title="Пока нет квартир для проверки"
+            text="Когда арендодатель опубликует квартиру, она появится здесь."
             actionLabel="Вернуться на главную"
             actionHref="/"
           />
         </div>
       ) : null}
 
-      {state === "error" ? (
+      {isError ? (
         <div className="flex-1 pb-8">
           <StateCard
             title="Не удалось загрузить документы"
@@ -97,7 +155,13 @@ export default async function DocumentsPage({ searchParams }: DocumentsPageProps
         </div>
       ) : null}
 
-      {state === "success" ? <DocumentChecklist /> : null}
+      {showContent && flat ? (
+        <DocumentChecklist
+          flat={flat}
+          userId={user.id}
+          initialAcknowledged={acknowledged}
+        />
+      ) : null}
     </PhoneShell>
   );
 }

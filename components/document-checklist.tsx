@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { FlatCard } from "@/components/flat-card";
+import { createClient } from "@/lib/supabase/client";
+import { formatPriceRub, type FlatRecord } from "@/lib/flat-records";
 import {
   acknowledgeLabel,
   aiDisclaimer,
@@ -11,15 +12,74 @@ import {
   attentionTitle,
   backToHomeLabel,
   contractDocument,
-  selectedFlat,
 } from "@/lib/document-details";
 
-export function DocumentChecklist() {
-  const [acknowledged, setAcknowledged] = useState(false);
+interface DocumentChecklistProps {
+  flat: FlatRecord;
+  userId: string;
+  initialAcknowledged: boolean;
+}
+
+export function DocumentChecklist({
+  flat,
+  userId,
+  initialAcknowledged,
+}: DocumentChecklistProps) {
+  const [acknowledged, setAcknowledged] = useState(initialAcknowledged);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleToggle(nextValue: boolean) {
+    const previousValue = acknowledged;
+    setAcknowledged(nextValue);
+    setError(null);
+    setSaving(true);
+
+    const supabase = createClient();
+
+    try {
+      if (nextValue) {
+        const { error: insertError } = await supabase.from("flat_acks").upsert(
+          { user_id: userId, flat_id: flat.id },
+          { onConflict: "user_id,flat_id", ignoreDuplicates: true },
+        );
+
+        if (insertError) {
+          setAcknowledged(previousValue);
+          setError("Не получилось сохранить отметку. Попробуйте ещё раз.");
+          return;
+        }
+      } else {
+        const { error: deleteError } = await supabase
+          .from("flat_acks")
+          .delete()
+          .eq("user_id", userId)
+          .eq("flat_id", flat.id);
+
+        if (deleteError) {
+          setAcknowledged(previousValue);
+          setError("Не получилось сохранить отметку. Попробуйте ещё раз.");
+          return;
+        }
+      }
+    } catch {
+      setAcknowledged(previousValue);
+      setError("Не получилось сохранить отметку. Попробуйте ещё раз.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="flex-1 px-screen pb-8 pt-5">
-      <FlatCard flat={selectedFlat} eager />
+      <article className="rounded-card border border-muted/40 bg-surface p-5">
+        <p className="text-card font-semibold text-muted">Квартира для проверки</p>
+        <h2 className="mt-2 text-section font-bold text-text">{flat.title}</h2>
+        {flat.address ? (
+          <p className="mt-2 text-subtitle text-muted">{flat.address}</p>
+        ) : null}
+        <p className="mt-3 text-price font-bold text-text">{formatPriceRub(flat.price_rub)}</p>
+      </article>
 
       <section className="mt-5" aria-labelledby="contract-title">
         <div className="rounded-card border border-muted/50 bg-surface p-card">
@@ -73,13 +133,20 @@ export function DocumentChecklist() {
         <input
           type="checkbox"
           checked={acknowledged}
-          onChange={(event) => setAcknowledged(event.target.checked)}
+          onChange={(event) => handleToggle(event.target.checked)}
+          disabled={saving}
           className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
         />
         <span className="text-subtitle leading-snug text-text">
           {acknowledgeLabel}
         </span>
       </label>
+
+      {error ? (
+        <p className="mt-3 text-card text-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <Link
         href="/"

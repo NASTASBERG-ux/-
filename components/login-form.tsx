@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { homePathForRole, isRole, type Role } from "@/lib/auth";
 
 type Mode = "login" | "register";
+type Step = "role" | "form";
 
 interface LoginFormProps {
   role: Role;
@@ -24,44 +25,43 @@ function mapAuthError(message: string, mode: Mode): string {
   const normalized = message.toLowerCase();
 
   if (normalized.includes("invalid login credentials")) {
-    return "Неверный email или пароль.";
+    return "Неверный email или пароль";
   }
   if (normalized.includes("user already registered") || normalized.includes("already been registered")) {
-    return "Этот email уже зарегистрирован. Попробуйте войти.";
+    return "Этот email уже зарегистрирован";
   }
   if (normalized.includes("password should be at least")) {
-    return "Пароль слишком короткий. Используйте не меньше 6 символов.";
+    return "Пароль не короче 8 символов";
   }
   if (normalized.includes("unable to validate email address") || normalized.includes("invalid email")) {
-    return "Введите корректный email.";
+    return "Введите корректный email";
   }
   if (normalized.includes("email rate limit exceeded") || normalized.includes("too many requests")) {
-    return "Слишком много попыток. Подождите немного и попробуйте снова.";
-  }
-  if (normalized.includes("network") || normalized.includes("fetch")) {
-    return "Не удалось подключиться. Проверьте интернет и попробуйте снова.";
+    return "Не получилось, попробуйте ещё раз";
   }
 
-  return mode === "register"
-    ? "Не удалось зарегистрироваться. Попробуйте ещё раз."
-    : "Не удалось войти. Попробуйте ещё раз.";
+  return "Не получилось, попробуйте ещё раз";
 }
 
-export function LoginForm({ role }: LoginFormProps) {
+export function LoginForm(_props: LoginFormProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("login");
-  const [selectedRole, setSelectedRole] = useState<Role>(role);
+  const [step, setStep] = useState<Step>("role");
+  const [mode, setMode] = useState<Mode>("register");
+  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   function validate(): FormErrors {
     const nextErrors: FormErrors = {};
     const trimmedEmail = email.trim();
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (mode === "register" && name.trim() === "") {
+      nextErrors.name = "Введите имя";
+    }
 
     if (trimmedEmail === "") {
       nextErrors.email = "Введите email";
@@ -69,20 +69,16 @@ export function LoginForm({ role }: LoginFormProps) {
       nextErrors.email = "Введите корректный email";
     }
 
-    if (password.trim() === "") {
+    if (password === "") {
       nextErrors.password = "Введите пароль";
-    } else if (mode === "register" && password.length < 6) {
-      nextErrors.password = "Пароль должен быть не короче 6 символов";
-    }
-
-    if (mode === "register" && name.trim() === "") {
-      nextErrors.name = "Введите имя";
+    } else if (mode === "register" && password.length < 8) {
+      nextErrors.password = "Пароль не короче 8 символов";
     }
 
     return nextErrors;
   }
 
-  async function redirectByRole(userId: string) {
+  async function redirectByProfileRole(userId: string, fallbackRole?: Role) {
     const supabase = createClient();
     const { data } = await supabase
       .from("profiles")
@@ -90,7 +86,7 @@ export function LoginForm({ role }: LoginFormProps) {
       .eq("id", userId)
       .maybeSingle();
 
-    const resolvedRole = isRole(data?.role) ? data.role : selectedRole;
+    const resolvedRole = isRole(data?.role) ? data.role : fallbackRole ?? "tenant";
     const target = homePathForRole(resolvedRole);
     router.push(target);
     router.refresh();
@@ -98,12 +94,14 @@ export function LoginForm({ role }: LoginFormProps) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(null);
+    if (loading) return;
 
     const nextErrors = validate();
     setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
-    if (Object.keys(nextErrors).length > 0) {
+    if (mode === "register" && !selectedRole) {
+      setStep("role");
       return;
     }
 
@@ -113,13 +111,14 @@ export function LoginForm({ role }: LoginFormProps) {
 
     try {
       if (mode === "register") {
+        const roleForSignUp = selectedRole as Role;
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
           options: {
             data: {
               full_name: name.trim(),
-              role: selectedRole,
+              role: roleForSignUp,
             },
           },
         });
@@ -130,13 +129,11 @@ export function LoginForm({ role }: LoginFormProps) {
         }
 
         if (data.session && data.user) {
-          await redirectByRole(data.user.id);
+          await redirectByProfileRole(data.user.id, roleForSignUp);
           return;
         }
 
-        // Email confirmation may be enabled in Supabase project settings.
-        setNotice("Аккаунт создан. Если включено подтверждение почты, подтвердите email и затем войдите.");
-        setMode("login");
+        setErrors({ form: "Не получилось, попробуйте ещё раз" });
         return;
       }
 
@@ -151,213 +148,192 @@ export function LoginForm({ role }: LoginFormProps) {
       }
 
       if (data.user) {
-        await redirectByRole(data.user.id);
+        await redirectByProfileRole(data.user.id);
         return;
       }
 
-      setErrors({ form: "Не удалось войти. Попробуйте ещё раз." });
+      setErrors({ form: "Не получилось, попробуйте ещё раз" });
     } catch {
-      setErrors({ form: "Не удалось подключиться. Проверьте интернет и попробуйте снова." });
+      setErrors({ form: "Не получилось, попробуйте ещё раз" });
     } finally {
       setLoading(false);
     }
   }
 
-  function switchMode(nextMode: Mode) {
-    setMode(nextMode);
+  function chooseRole(role: Role) {
+    setSelectedRole(role);
+    setMode("register");
     setErrors({});
-    setNotice(null);
+    setStep("form");
   }
+
+  function openLogin() {
+    setMode("login");
+    setErrors({});
+    setStep("form");
+  }
+
+  function backToRole() {
+    setSelectedRole(null);
+    setErrors({});
+    setStep("role");
+  }
+
+  function switchToLogin() {
+    setMode("login");
+    setErrors({});
+  }
+
+  function switchToRegister() {
+    setMode("register");
+    setErrors({});
+    setSelectedRole(null);
+    setStep("role");
+  }
+
+  if (step === "role") {
+    return (
+      <div className="app-frame">
+        <div className="role-screen">
+          <div className="role-screen-top">
+            <div className="login-logo">
+              <Image
+                src="/login-bird.png"
+                alt="Персонаж Карты переезда"
+                width={140}
+                height={140}
+                className="login-logo-image"
+                priority
+              />
+              <div className="login-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="login-badge-icon">
+                  <path d="M12 2.8 19 5.8v5.3c0 4.3-2.8 7.6-7 9.1-4.2-1.5-7-4.8-7-9.1V5.8l7-3Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  <path d="m9 12 2 2 4.2-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+            </div>
+            <p className="login-tagline">Подбираем дом, в котором удобно всем</p>
+          </div>
+
+          <div className="role-actions">
+            <button type="button" className="role-button" onClick={() => chooseRole("tenant")}>
+              Ищу квартиру
+            </button>
+            <button type="button" className="role-button" onClick={() => chooseRole("landlord")}>
+              Сдаю квартиру
+            </button>
+            <button type="button" className="role-link" onClick={openLogin}>
+              Уже есть аккаунт? Войти
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const roleLabel = selectedRole === "landlord" ? "арендодатель" : "арендатор";
 
   return (
     <div className="app-frame">
-      <div className="login-screen">
-        <div className="login-top">
-          <div className="login-logo">
-            <Image
-              src="/bird-login.png"
-              alt="Персонаж Карты переезда"
-              width={140}
-              height={140}
-              className="login-logo-image"
-              priority
-            />
-            <div className="login-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" className="login-badge-icon">
-                <path
-                  d="M12 2.8 19 5.8v5.3c0 4.3-2.8 7.6-7 9.1-4.2-1.5-7-4.8-7-9.1V5.8l7-3Z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="m9 12 2 2 4.2-4.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <p className="login-tagline">
-            Безопасный переезд — шаг за шагом в одном приложении
-          </p>
+      <div className="auth-screen">
+        <div className="auth-screen-top">
+          <p className="auth-hero">Безопасный переезд – шаг за шагом в одном приложении</p>
         </div>
 
-        <div className="login-card">
-          <div className="login-tabs" role="tablist" aria-label="Режим входа">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "login"}
-              className={mode === "login" ? "login-tab is-active" : "login-tab"}
-              onClick={() => switchMode("login")}
-            >
-              Вход
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "register"}
-              className={mode === "register" ? "login-tab is-active" : "login-tab"}
-              onClick={() => switchMode("register")}
-            >
-              Регистрация
-            </button>
-          </div>
-
-          <form className="login-form" onSubmit={handleSubmit} noValidate>
-            <fieldset className="login-fieldset">
-              <legend className="login-label">Я...</legend>
-              <div className="login-role-options">
-                <label className={selectedRole === "tenant" ? "login-role-option is-active" : "login-role-option"}>
-                  <input
-                    type="radio"
-                    name="role"
-                    value="tenant"
-                    checked={selectedRole === "tenant"}
-                    onChange={() => setSelectedRole("tenant")}
-                    className="login-role-input"
-                  />
-                  <span>Ищу квартиру</span>
-                </label>
-                <label className={selectedRole === "landlord" ? "login-role-option is-active" : "login-role-option"}>
-                  <input
-                    type="radio"
-                    name="role"
-                    value="landlord"
-                    checked={selectedRole === "landlord"}
-                    onChange={() => setSelectedRole("landlord")}
-                    className="login-role-input"
-                  />
-                  <span>Сдаю квартиру</span>
-                </label>
-              </div>
-            </fieldset>
+        <div className="auth-bottom">
+          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+            {mode === "register" && selectedRole ? (
+              <p className="auth-role-note">
+                Вы регистрируетесь как {roleLabel}{" "}
+                <button type="button" className="auth-role-change" onClick={backToRole}>
+                  Изменить
+                </button>
+              </p>
+            ) : null}
 
             {mode === "register" ? (
-              <div className="login-field">
-                <label className="login-label" htmlFor="login-name">Имя</label>
+              <div className="auth-field">
+                <label className="auth-label" htmlFor="auth-name">Имя:</label>
                 <input
-                  id="login-name"
+                  id="auth-name"
                   type="text"
-                  className={errors.name ? "login-input login-input-error" : "login-input"}
-                  placeholder="Ваше имя"
+                  className={errors.name ? "auth-input auth-input-error" : "auth-input"}
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);
                     if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                   }}
                   aria-invalid={errors.name ? true : undefined}
-                  aria-describedby={errors.name ? "login-name-error" : undefined}
+                  aria-describedby={errors.name ? "auth-name-error" : undefined}
                   autoComplete="name"
                 />
-                {errors.name ? (
-                  <p id="login-name-error" className="login-field-error" role="alert">
-                    {errors.name}
-                  </p>
-                ) : null}
+                {errors.name ? <p id="auth-name-error" className="auth-error" role="alert">{errors.name}</p> : null}
               </div>
             ) : null}
 
-            <div className="login-field">
-              <label className="login-label" htmlFor="login-email">Email</label>
+            <div className="auth-field">
+              <label className="auth-label" htmlFor="auth-email">Email:</label>
               <input
-                id="login-email"
+                id="auth-email"
                 type="email"
-                className={errors.email ? "login-input login-input-error" : "login-input"}
-                placeholder="name@example.com"
+                className={errors.email ? "auth-input auth-input-error" : "auth-input"}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
                   if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                 }}
                 aria-invalid={errors.email ? true : undefined}
-                aria-describedby={errors.email ? "login-email-error" : undefined}
+                aria-describedby={errors.email ? "auth-email-error" : undefined}
                 autoComplete="email"
               />
-              {errors.email ? (
-                <p id="login-email-error" className="login-field-error" role="alert">
-                  {errors.email}
-                </p>
-              ) : null}
+              {errors.email ? <p id="auth-email-error" className="auth-error" role="alert">{errors.email}</p> : null}
             </div>
 
-            <div className="login-field">
-              <label className="login-label" htmlFor="login-password">Пароль</label>
+            <div className="auth-field">
+              <label className="auth-label" htmlFor="auth-password">Пароль:</label>
               <input
-                id="login-password"
+                id="auth-password"
                 type="password"
-                className={errors.password ? "login-input login-input-error" : "login-input"}
-                placeholder="Введите пароль"
+                className={errors.password ? "auth-input auth-input-error" : "auth-input"}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
                 }}
                 aria-invalid={errors.password ? true : undefined}
-                aria-describedby={errors.password ? "login-password-error" : undefined}
+                aria-describedby={errors.password ? "auth-password-error" : undefined}
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
               />
-              {errors.password ? (
-                <p id="login-password-error" className="login-field-error" role="alert">
-                  {errors.password}
-                </p>
-              ) : null}
+              {errors.password ? <p id="auth-password-error" className="auth-error" role="alert">{errors.password}</p> : null}
             </div>
 
-            {errors.form ? (
-              <p className="login-field-error" role="alert">
-                {errors.form}
-              </p>
-            ) : null}
+            {errors.form ? <p className="auth-error" role="alert">{errors.form}</p> : null}
 
-            {notice ? (
-              <p className="login-notice" role="status">
-                {notice}
-              </p>
-            ) : null}
-
-            <button type="submit" className="login-submit" disabled={loading}>
-              {loading
-                ? "Подождите..."
-                : mode === "login"
-                  ? "Войти"
-                  : "Зарегистрироваться"}
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? "Подождите..." : mode === "login" ? "Войти" : "Зарегистрироваться"}
             </button>
-          </form>
-        </div>
 
-        <p className="login-legal">
-          Продолжая, вы соглашаетесь с{" "}
-          <span className="login-legal-link">условиями использования</span>
-          <br />и{" "}
-          <span className="login-legal-link">политикой конфиденциальности</span>
-        </p>
+            {mode === "login" ? (
+              <button type="button" className="auth-switch" onClick={switchToRegister}>
+                Нет аккаунта? Зарегистрироваться
+              </button>
+            ) : (
+              <button type="button" className="auth-switch" onClick={switchToLogin}>
+                Уже есть аккаунт? Войти
+              </button>
+            )}
+          </form>
+
+          <div className="auth-bird-wrap" aria-hidden="true">
+            <Image
+              src="/login-bird.png"
+              alt=""
+              width={170}
+              height={170}
+              className="auth-bird"
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

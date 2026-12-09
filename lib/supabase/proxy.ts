@@ -79,6 +79,10 @@ export async function updateSession(request: NextRequest) {
       return redirectWithCookies(request, supabaseResponse, homePathForRole(role));
     }
 
+    if (role === "landlord" && pathname === "/") {
+      return redirectWithCookies(request, supabaseResponse, "/my-flats");
+    }
+
     if (role === "tenant" && pathname.startsWith("/my-flats")) {
       return redirectWithCookies(request, supabaseResponse, "/");
     }
