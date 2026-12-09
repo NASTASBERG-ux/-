@@ -30,16 +30,25 @@ select tablename, rowsecurity from pg_tables where schemaname = 'public';
 
 ## Аудит секретов
 
-Дата проверки: ВПИШИ ДАТУ
+Дата проверки: 09.12.2026
 
-Команды и результат:
+gitleaks не установлен (на компьютере нет Homebrew), проверка выполнена вручную тремя командами.
+
+$ git ls-files | grep -i "\.env"
+.env.example
+
+$ git log --all --oneline -- .env.local
+(пусто: файл .env.local в историю git не попадал)
 
 ```
-ВСТАВЬ СЮДА ВЫВОД gitleaks (или команд grep, если gitleaks не установился)
+$ git log -p --all | grep -E "eyJhbGci|sb_secret_|sb_publishable_" | head
+(пусто: ключей в истории нет)
 ```
 
-Вывод: ВПИШИ (например: «утечек не найдено, файл .env.local в историю git не попадал»).
+Вывод: ключей и паролей в истории git нет, `.env.local` не коммитился, секретный ключ в проекте не используется. Слова `service_role` встречаются только в текстах запретов (спеки, AGENTS.md, этот файл).
 
 ## Правила для агента
 
 Закреплены в разделе «Ограничения агента» файла `CLAUDE.md` / `AGENTS.md`.
+
+
